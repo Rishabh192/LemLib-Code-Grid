@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Saved — LemLib → CSV</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="container">
+    <h1>Saved</h1>
+    <p>Saved <strong>{{ count }}</strong> action rows to <code>{{ csv_path }}</code>.</p>
+
+    <div class="buttons">
+      <a class="primary" href="{{ url_for('download_csv') }}">Download CSV</a>
+      <a class="ghost" href="{{ url_for('convert') }}">Back</a>
+      <a class="ghost" href="{{ url_for('index') }}">Planner</a>
+    </div>
+  </main>
+</body>
+</html>

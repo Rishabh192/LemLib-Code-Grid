@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VEX LemLib Planner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Base Styles from the original index.html */
+html,body{margin:0;height:100%;background:#222;color:#fff;font-family:sans-serif;}
+#controls{padding:10px;background:#f6ff6f;color:#111;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+label{display:inline-flex;gap:6px;align-items:center;font-size:14px;}
+input[type=number]{width:80px;padding:6px;border-radius:6px;border:1px solid #ccc;}
+button{padding:8px 10px;border-radius:6px;border:0;background:#e03b3b;color:white;cursor:pointer;}
+button.secondary{background:#666;}
+button.ghost{background:#888;}
+#hint{font-size:12px;color:#444;margin-left:6px;}
+#fieldWrap{height:calc(100% - 90px);display:flex;align-items:center;justify-content:center;}
+canvas{background:#555;display:block;outline:none;}
+#movesList{background:#fff;color:#111;border-radius:8px;padding:8px;min-width:220px;max-height:120px;overflow:auto;font-size:13px;box-shadow:0 4px 10px rgba(0,0,0,0.12);}
+#movesList div{display:flex;justify-content:space-between;gap:6px;padding:4px 2px;align-items:center;}
+#movesList .num{width:20px;height:20px;display:inline-flex;justify-content:center;align-items:center;background:#eaeaea;border-radius:50%;font-weight:700;margin-right:8px;}
+#codeModal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#111;color:#fff;padding:12px;border-radius:10px;display:none;z-index:9999;max-width:90vw;max-height:80vh;overflow:auto;}
+#codeModal pre{background:#000;color:#0f0;padding:12px;border-radius:6px;overflow:auto;white-space:pre-wrap;word-break:break-word;}
+.move-badge{position:absolute;pointer-events:none;width:26px;height:26px;border-radius:50%;display:inline-flex;justify-content:center;align-items:center;font-weight:700;color:#fff;background:#e03b3b;transform:translate(-50%,-50%);font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,0.5);}
+
+/* Styles for the Red Park Zone at the bottom */
+.field-element.park-red {
+    position: absolute;
+    left: 50%;
+    top: 94.146%;
+    width: 13.104%;
+    height: 11.708%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 10;
+    background: rgba(200, 40, 40, 0.95);
+    border: 2px solid rgba(120, 10, 10, 0.95);
+    border-radius: 4px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45) inset, 0 10px 22px rgba(0,0,0,0.35);
+    display: block;
+    box-sizing: border-box;
+}
+
+/* Styles for the Blue Park Zone at the top */
+.field-element.park-blue {
+    position: absolute;
+    left: 50%;
+    top: 5.854%;
+    width: 13.104%;
+    height: 11.708%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 10;
+    background: rgba(40, 40, 200, 0.95);
+    border: 2px solid rgba(10, 10, 120, 0.95);
+    border-radius: 4px;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45) inset, 0 10px 22px rgba(0,0,0,0.35);
+    display: block;
+    box-sizing: border-box;
+}
+
+/* Styles for the Gray Boxes */
+.field-element.gray-box {
+    position: absolute;
+    top: 50%;
+    width: 3.694%; /* 5.32 / 144 * 100 */
+    height: 33.88%; /* 48.79 / 144 * 100 */
+    background: #ccc;
+    border: 2px solid #999;
+    pointer-events: none;
+    z-index: 10;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+}
+
+/* Styles for the new center lines */
+.field-element.center-line {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: #ccc;
+    border: 1px solid #999;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.field-element.center-line.diagonal-1 {
+    width: 15.694%; /* 22.6 / 144 * 100 */
+    height: 3.84%; /* 5.53 / 144 * 100 */
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.field-element.center-line.diagonal-2 {
+    width: 15.694%; /* 22.6 / 144 * 100 */
+    height: 3.84%; /* 5.53 / 144 * 100 */
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* Styles for the small corner circles (4in) */
+.field-element.gray-circle {
+    position: absolute;
+    width: 2.778%;  /* 4 / 144 * 100 */
+    height: 2.778%; /* 4 / 144 * 100 */
+    background: #ccc;
+    border: 2px solid #999;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 11; /* Set higher z-index to place it on top of the surrounding circle */
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+}
+
+/* Styles for the new surrounding circles (6in) */
+.field-element.surround-circle {
+    position: absolute;
+    width: 4.167%;  /* 6 / 144 * 100 */
+    height: 4.167%; /* 6 / 144 * 100 */
+    background: #555; /* A darker gray to create a ring effect */
+    border: 2px solid #aaa;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 10;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+}
+
+/* Styles for the new blocks */
+.field-element.block {
+    position: absolute;
+    width: 2.257%; /* 3.25 / 144 * 100 */
+    height: 2.257%; /* 3.25 / 144 * 100 */
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 12;
+    clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+    box-sizing: border-box;
+    /* Removed border and added an outline to mitigate rendering artifacts */
+    outline: 2px solid;
+    outline-offset: -2px;
+}
+.field-element.block.red {
+    background: #e03b3b;
+    outline-color: #a01010;
+}
+.field-element.block.blue {
+    background: #3b3be0;
+    outline-color: #1010a0;
+}
+
+.park-cut {
+    position: absolute;
+    left: 50%;
+    width: 76.9%;
+    height: 90%;
+    transform: translate(-50%, -50%);
+    background: #58595b;
+}
+.field-element.park-red .park-cut {
+    top: 56.5%;
+}
+.field-element.park-blue .park-cut {
+    top: 43.5%;
+}
+
+.park-cut::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px dashed rgba(0,0,0,0.28);
+    pointer-events: none;
+}
+</style>
+</head>
+<body>
+<div id="controls">
+  <label>Robot W (in): <input id="robotW" type="number" value="14" step="0.5"></label>
+  <label>Robot H (in): <input id="robotH" type="number" value="15" step="0.5"></label>
+  <label>Start Angle (deg): <input id="robotAngle" type="number" value="0" step="1"></label>
+
+  <button id="startPlacementBtn">Start placement mode</button>
+  <button id="confirmStartBtn" class="ghost" style="display:none">Confirm start</button>
+  <span id="hint"></span>
+
+  <button id="enableMovesBtn" class="secondary" disabled>Enable move sequence</button>
+  <button id="finalizeMoveBtn" class="secondary" disabled>Finalize movement</button>
+  <button id="simulateBtn" class="secondary" disabled>Simulate</button>
+  <button id="clearMovesBtn" class="secondary" disabled>Clear moves</button>
+
+  <div id="movesList">No movements</div>
+  <button id="showCode" disabled>Show code</button>
+
+  <!-- Added minimal redirect button to convert page (nothing else changed) -->
+  <button id="goConvert" class="ghost">Convert</button>
+</div>
+
+<div id="fieldWrap">
+  <div id="canvasContainer" style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;">
+    <div class="field-element park-blue">
+      <div class="park-cut"></div>
+    </div>
+    <div class="field-element park-red">
+      <div class="park-cut"></div>
+    </div>
+    <div class="field-element gray-box" style="left: 16.666%;"></div>
+    <div class="field-element gray-box" style="left: 83.333%;"></div>
+    <div class="field-element center-line diagonal-1"></div>
+    <div class="field-element center-line diagonal-2"></div>
+    <div class="field-element block red" style="left: 33.333%; top: 66.667%;"></div>
+    <div class="field-element block red" style="left: 35.59%; top: 66.667%;"></div>
+    <div class="field-element block red" style="left: 33.333%; top: 64.409%;"></div>
+    <div class="field-element block red" style="left: 66.667%; top: 66.667%;"></div>
+    <div class="field-element block red" style="left: 64.4097%; top: 66.667%;"></div>
+    <div class="field-element block red" style="left: 66.667%; top: 64.409%;"></div>
+    <div class="field-element block blue" style="left: 66.667%; top: 33.333%;"></div>
+    <div class="field-element block blue" style="left: 64.409%; top: 33.333%;"></div>
+    <div class="field-element block blue" style="left: 66.667%; top: 35.59%;"></div>
+    <div class="field-element block blue" style="left: 33.333%; top: 33.333%;"></div>
+    <div class="field-element block blue" style="left: 35.59%; top: 33.333%;"></div>
+    <div class="field-element block blue" style="left: 33.333%; top: 35.59%;"></div>
+    <div class="field-element block red" style="left: 16.667%; top: 51.129%;"></div>
+    <div class="field-element block red" style="left: 16.667%; top: 53.386%;"></div>
+    <div class="field-element block red" style="left: 83.333%; top: 51.129%;"></div>
+    <div class="field-element block red" style="left: 83.333%; top: 53.386%;"></div>
+    <div class="field-element block blue" style="left: 16.667%; top: 48.871%;"></div>
+    <div class="field-element block blue" style="left: 16.667%; top: 46.614%;"></div>
+    <div class="field-element block blue" style="left: 83.333%; top: 48.871%;"></div>
+    <div class="field-element block blue" style="left: 83.333%; top: 46.614%;"></div>
+    <div class="field-element block red" style="left: 16.667%; top: 1.389%;"></div>
+    <div class="field-element block red" style="left: 83.333%; top: 1.389%;"></div>
+    <div class="field-element block red" style="left: 46.615%; top: 8.952%;"></div>
+    <div class="field-element block red" style="left: 48.872%; top: 8.952%;"></div>
+    <div class="field-element block red" style="left: 51.129%; top: 8.952%;"></div>
+    <div class="field-element block red" style="left: 53.386%; top: 8.952%;"></div>
+    <div class="field-element block blue" style="left: 83.333%; top: 98.611%;"></div>
+    <div class="field-element block blue" style="left: 16.667%; top: 98.611%;"></div>
+    <div class="field-element block blue" style="left: 53.385%; top: 91.048%;"></div>
+    <div class="field-element block blue" style="left: 51.128%; top: 91.048%;"></div>
+    <div class="field-element block blue" style="left: 48.871%; top: 91.048%;"></div>
+    <div class="field-element block blue" style="left: 46.614%; top: 91.048%;"></div>
+    <div class="field-element block blue" style="left: 1.129%; top: 82.205%;"></div>
+    <div class="field-element block blue" style="left: 1.129%; top: 84.462%;"></div>
+    <div class="field-element block blue" style="left: 98.872%; top: 82.205%;"></div>
+    <div class="field-element block blue" style="left: 98.872%; top: 84.462%;"></div>
+    <div class="field-element block red" style="left: 1.129%; top: 17.795%;"></div>
+    <div class="field-element block red" style="left: 1.129%; top: 15.538%;"></div>
+    <div class="field-element block red" style="left: 98.872%; top: 17.795%;"></div>
+    <div class="field-element block red" style="left: 98.872%; top: 15.538%;"></div>
+    <div class="field-element surround-circle" style="left: 16.667%; top: 1.389%;"></div>
+    <div class="field-element surround-circle" style="left: 83.333%; top: 1.389%;"></div>
+    <div class="field-element surround-circle" style="left: 16.667%; top: 98.611%;"></div>
+    <div class="field-element surround-circle" style="left: 83.333%; top: 98.611%;"></div>
+    <div class="field-element gray-circle" style="left: 16.667%; top: 1.389%;"></div>
+    <div class="field-element gray-circle" style="left: 83.333%; top: 1.389%;"></div>
+    <div class="field-element gray-circle" style="left: 16.667%; top: 98.611%;"></div>
+    <div class="field-element gray-circle" style="left: 83.333%; top: 98.611%;"></div>
+    <canvas id="fieldCanvas" tabindex="0"></canvas>
+  </div>
+</div>
+
+<div id="codeModal">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+    <strong>Generated LemLib code</strong>
+    <div style="flex:1"></div>
+    <button id="copyCode">Copy</button>
+    <button id="closeCode" class="secondary">Close</button>
+  </div>
+  <pre id="codeArea"></pre>
+</div>
+
+<script>
+const FIELD_IN=144, TILES=6;
+const canvas=document.getElementById('fieldCanvas'), ctx=canvas.getContext('2d'), container=document.getElementById('canvasContainer');
+
+const robotWInput=document.getElementById('robotW');
+const robotHInput=document.getElementById('robotH');
+const robotAngleInput=document.getElementById('robotAngle');
+
+const startPlacementBtn=document.getElementById('startPlacementBtn');
+const confirmStartBtn=document.getElementById('confirmStartBtn');
+const hint=document.getElementById('hint');
+
+const enableMovesBtn=document.getElementById('enableMovesBtn');
+const finalizeMoveBtn=document.getElementById('finalizeMoveBtn');
+const simulateBtn=document.getElementById('simulateBtn');
+const clearMovesBtn=document.getElementById('clearMovesBtn');
+const movesList=document.getElementById('movesList');
+const showCodeBtn=document.getElementById('showCode');
+
+const codeModal=document.getElementById('codeModal');
+const codeArea=document.getElementById('codeArea');
+const copyCode=document.getElementById('copyCode');
+const closeCode=document.getElementById('closeCode');
+
+let robot={x:null,y:null,a:null,w:14,h:15,placed:false};
+let placementMode=false;
+let preview={x:FIELD_IN/2,y:FIELD_IN/2};
+
+let moves=[];
+let movesEnabled=false;
+let currentSequence=[];
+
+/* Simulation state */
+let animating=false;
+let animDist=0;                 // inches traveled along full path
+let segLens=[];                 // segment lengths (in)
+let totalLen=0;
+let lastTs=null;
+const SIM_SPEED_IN_S=30;        // inches per second
+
+/* ---------- utilities ---------- */
+function resizeCanvas(){
+  const pad=24, cw=container.clientWidth-pad, ch=container.clientHeight-pad;
+  const size=Math.max(240,Math.min(cw,ch));
+  canvas.width=size; canvas.height=size;
+  container.style.width = `${size}px`;
+  container.style.height = `${size}px`;
+  drawAll();
+}
+window.addEventListener('resize',resizeCanvas); resizeCanvas();
+
+function in2px(inches){return inches*(canvas.width/FIELD_IN);}
+function px2in(px){return px*(FIELD_IN/canvas.width);}
+function fieldToCanvas(xIn,yIn){return {x:in2px(xIn), y:canvas.height-in2px(yIn)};}
+function norm180(a){a=((a+180)%360+360)%360-180; return a;}
+
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
+
+/* Build the full list of path points (start + waypoints) */
+function getPathPoints(){
+  const pts=[];
+  if(!robot.placed) return pts;
+  pts.push({x:robot.x,y:robot.y});
+  for(const m of moves){ pts.push({x:m.x,y:m.y}); }
+  return pts;
+}
+
+/* Precompute segment lengths in inches for simulation */
+function computeSegLens(){
+  const pts=getPathPoints();
+  segLens=[]; totalLen=0;
+  for(let i=0;i<pts.length-1;i++){
+    const dx=pts[i+1].x-pts[i].x;
+    const dy=pts[i+1].y-pts[i].y;
+    const len=Math.hypot(dx,dy);
+    segLens.push(len);
+    totalLen+=len;
+  }
+}
+
+/* Given a distance along path (in), return interpolated {x,y,a} */
+function pointAtDistance(d){
+  const pts=getPathPoints();
+  if(pts.length===0) return null;
+  if(pts.length===1) return {x:pts[0].x,y:pts[0].y,a:robot.a};
+  let rem=d;
+  for(let i=0;i<segLens.length;i++){
+    const L=segLens[i];
+    if(rem<=L){
+      const p0=pts[i], p1=pts[i+1];
+      const t=L===0?0:rem/L;
+      const x=p0.x+(p1.x-p0.x)*t;
+      const y=p0.y+(p1.y-p0.y)*t;
+      // Convert standard trig angle (0=right) to VEX angle (0=up)
+      const trigAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
+      const vexAngle = norm180(90 - trigAngle);
+      return {x,y,a:vexAngle};
+    }
+    rem-=L;
+  }
+  // end of path
+  const last=pts[pts.length-1], prev=pts[pts.length-2];
+  const trigAngle = Math.atan2(last.y - prev.y, last.x - prev.x) * 180 / Math.PI;
+  const vexAngle = norm180(90 - trigAngle);
+  return {x:last.x,y:last.y,a:vexAngle};
+}
+
+/* ---------- drawing ---------- */
+
+function drawGrid(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#6f6f6f'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  const tilePx=canvas.width/TILES;
+  ctx.strokeStyle='#222'; ctx.lineWidth=2;
+  for(let i=0;i<=TILES;i++){
+    const p=i*tilePx;
+    ctx.beginPath(); ctx.moveTo(p,0); ctx.lineTo(p,canvas.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,p); ctx.lineTo(canvas.width,p); ctx.stroke();
+  }
+}
+
+function drawRobotAt(x,y,a,color='#b33',indexLabel=null,w=robot.w,h=robot.h,alpha=1){
+  if(x===null) return;
+  const {x:cx,y:cy}=fieldToCanvas(x,y);
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.translate(cx,cy);
+  // Correctly rotate based on VEX angle (0=up, clockwise positive)
+  ctx.rotate((a) * Math.PI / 180);
+  ctx.fillStyle=color;
+  ctx.fillRect(-in2px(w)/2, -in2px(h)/2, in2px(w), in2px(h));
+  // front arrow
+  ctx.fillStyle='white';
+  ctx.beginPath();
+  ctx.moveTo(0, -in2px(h)/2);
+  ctx.lineTo(in2px(w) * 0.12, -in2px(h) * 0.28);
+  ctx.lineTo(-in2px(w) * 0.12, -in2px(h) * 0.28);
+  ctx.closePath();
+  ctx.fill();
+  if(indexLabel!==null){
+    ctx.fillStyle='#222';
+    ctx.beginPath(); ctx.arc(in2px(w)/2-12, -in2px(h)/2+12, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(indexLabel), in2px(w)/2-12, -in2px(h)/2+12);
+  }
+  ctx.restore();
+}
+
+
+/* draw the permanent path line (start + moves) */
+function drawPathLine(){
+  const pts=getPathPoints();
+  if(pts.length<2) return;
+  ctx.strokeStyle='yellow'; ctx.lineWidth=2; ctx.beginPath();
+  for(let i=0;i<pts.length-1;i++){
+    ctx.moveTo(in2px(pts[i].x), canvas.height - in2px(pts[i].y));
+    ctx.lineTo(in2px(pts[i+1].x), canvas.height - in2px(pts[i+1].y));
+  }
+  ctx.stroke();
+}
+
+function drawTempSequence(){
+  if(currentSequence.length===0) return;
+  ctx.strokeStyle='yellow'; ctx.lineWidth=2; ctx.beginPath();
+  let last={x:robot.x,y:robot.y};
+  for(const p of currentSequence){
+    ctx.moveTo(in2px(last.x),canvas.height-in2px(last.y));
+    ctx.lineTo(in2px(p.x),canvas.height-in2px(p.y));
+    last=p;
+  }
+  ctx.stroke();
+}
+
+function refreshBadges(){
+  const old=container.querySelectorAll('.move-badge'); old.forEach(n=>n.remove());
+  if(robot.placed){
+    const {x,y}=fieldToCanvas(robot.x,robot.y);
+    const b=document.createElement('div'); b.className='move-badge';
+    b.textContent='S'; b.style.left=`${x}px`; b.style.top=`${y}px`; b.style.background='#333';
+    container.appendChild(b);
+  }
+  // keep waypoint numbers (not the red robot drawings)
+  moves.forEach((m,i)=>{
+    const {x,y}=fieldToCanvas(m.x,m.y);
+    const b=document.createElement('div'); b.className='move-badge';
+    b.textContent=String(i+1); b.style.left=`${x}px`; b.style.top=`${y}px`;
+    container.appendChild(b);
+  });
+}
+
+function drawAll(){
+  drawGrid();
+  if(placementMode){
+    const w=parseFloat(robotWInput.value)||14;
+    const h=parseFloat(robotHInput.value)||15;
+    const a=parseFloat(robotAngleInput.value)||0;
+    drawRobotAt(preview.x,preview.y,a,'#999','S?',w,h,0.6);
+  }
+  // Show the permanent path (not red robots at each point)
+  drawPathLine();
+
+  // Draw start robot (fixed)
+  if(robot.placed) drawRobotAt(robot.x,robot.y,robot.a,'#b33','S',robot.w,robot.h);
+
+  // TEMP preview of yet-to-finalize sequence
+  drawTempSequence();
+
+  // Simulation bot overlay
+  if(animating || animDist>=totalLen){
+    const p=pointAtDistance(Math.min(animDist,totalLen));
+    if(p) drawRobotAt(p.x,p.y,p.a,'#e03b3b',null,robot.w,robot.h,1);
+  }
+
+  refreshBadges();
+}
+
+/* ---------- UI state ---------- */
+function updateMovesListUI(){
+  movesList.innerHTML='';
+  if(moves.length===0){
+    movesList.textContent='No movements';
+    showCodeBtn.disabled=true; clearMovesBtn.disabled=true; simulateBtn.disabled=true;
+    return;
+  }
+  showCodeBtn.disabled=false; clearMovesBtn.disabled=false; simulateBtn.disabled=false;
+  moves.forEach((m,i)=>{
+    const div=document.createElement('div');
+    const left=document.createElement('div'); left.style.display='flex'; left.style.alignItems='center';
+    const num=document.createElement('span'); num.className='num'; num.textContent=String(i+1); left.appendChild(num);
+    const txt=document.createElement('span');
+    txt.textContent=`X ${m.x.toFixed(1)}, Y ${m.y.toFixed(1)}, startA ${m.aStart.toFixed(1)}, endA ${m.aEnd.toFixed(1)}`;
+    left.appendChild(txt); div.appendChild(left); movesList.appendChild(div);
+  });
+}
+
+function setInitialState(){
+  placementMode=false; preview={x:FIELD_IN/2,y:FIELD_IN/2};
+  enableMovesBtn.disabled=true; finalizeMoveBtn.disabled=true;
+  showCodeBtn.disabled=true; clearMovesBtn.disabled=true; simulateBtn.disabled=true;
+  startPlacementBtn.disabled=false; confirmStartBtn.style.display='none';
+  hint.textContent='';
+  movesList.textContent='No movements';
+}
+setInitialState(); drawAll();
+
+/* ---------- Placement flow (ghost preview + confirm) ---------- */
+startPlacementBtn.addEventListener('click',()=>{
+  moves=[]; currentSequence=[]; stopSimulation();
+  robot.placed=false;
+  robot.w=parseFloat(robotWInput.value)||14;
+  robot.h=parseFloat(robotHInput.value)||15;
+  placementMode=true;
+  startPlacementBtn.disabled=true;
+  confirmStartBtn.style.display='inline-block';
+  hint.textContent='Move mouse to preview start. Press Enter or click "Confirm start" to lock it.';
+  enableMovesBtn.disabled=true; finalizeMoveBtn.disabled=true; simulateBtn.disabled=true;
+  drawAll();
+});
+
+canvas.addEventListener('mousemove',(e)=>{
+  if(!placementMode) return;
+  const rect=canvas.getBoundingClientRect();
+  const xIn=clamp(px2in(e.clientX-rect.left),0,FIELD_IN);
+  const yIn=clamp(FIELD_IN - px2in(e.clientY-rect.top),0,FIELD_IN);
+  preview.x=xIn; preview.y=yIn;
+  drawAll();
+});
+
+function confirmStart(){
+  const a=parseFloat(robotAngleInput.value)||0;
+  robot.x=preview.x; robot.y=preview.y; robot.a=norm180(a);
+  robot.w=parseFloat(robotWInput.value)||14; robot.h=parseFloat(robotHInput.value)||15;
+  robot.placed=true;
+  placementMode=false;
+  confirmStartBtn.style.display='none';
+  startPlacementBtn.disabled=false;
+  hint.textContent='';
+  enableMovesBtn.disabled=false;
+  drawAll(); updateMovesListUI();
+}
+confirmStartBtn.addEventListener('click', confirmStart);
+document.addEventListener('keydown',(e)=>{
+  if(!placementMode) return;
+  if(e.key==='Enter'){ e.preventDefault(); confirmStart(); }
+});
+
+/* ---------- Movement building ---------- */
+canvas.addEventListener('click',(e)=>{
+  if(placementMode) return;
+  if(!movesEnabled) return;
+  const rect=canvas.getBoundingClientRect();
+  const xIn=clamp(px2in(e.clientX-rect.left),0,FIELD_IN);
+  const yIn=clamp(FIELD_IN - px2in(e.clientY-rect.top),0,FIELD_IN);
+  currentSequence.push({x:xIn,y:yIn});
+  drawAll();
+});
+
+enableMovesBtn.addEventListener('click',()=>{
+  if(!robot.placed) return;
+  stopSimulation();
+  movesEnabled=!movesEnabled;
+  enableMovesBtn.textContent=movesEnabled?'Click-to-add waypoints: ON':'Enable move sequence';
+  enableMovesBtn.style.background=movesEnabled?'#2a9':'';
+  finalizeMoveBtn.disabled=!movesEnabled;
+  canvas.focus();
+});
+
+finalizeMoveBtn.addEventListener('click',()=>{
+  if(currentSequence.length===0) return;
+
+  let lastPos = moves.length > 0 ? moves[moves.length - 1] : robot;
+  let lastHeading = moves.length > 0 ? moves[moves.length - 1].aEnd : robot.a;
+
+  currentSequence.forEach(p => {
+    // Calculate VEX angle from standard trig angle
+    const trigAngle = Math.atan2(p.y - lastPos.y, p.x - lastPos.x) * 180 / Math.PI;
+    const vexAngle = norm180(90 - trigAngle);
+
+    moves.push({
+      x: p.x,
+      y: p.y,
+      aStart: lastHeading,
+      aEnd: vexAngle
+    });
+    lastHeading = vexAngle;
+    lastPos = p;
+  });
+
+  currentSequence = [];
+  movesEnabled = false;
+  enableMovesBtn.textContent='Enable move sequence'; // Reset button text
+  enableMovesBtn.style.background=''; // Reset button color
+  finalizeMoveBtn.disabled = true;
+
+  computeSegLens();
+  animDist = 0;
+  updateMovesListUI();
+  drawAll();
+});
+
+clearMovesBtn.addEventListener('click',()=>{
+  if(!confirm('Clear all movements?')) return;
+  stopSimulation();
+  moves=[]; currentSequence=[];
+  enableMovesBtn.disabled=!robot.placed;
+  enableMovesBtn.textContent='Enable move sequence';
+  enableMovesBtn.style.background='';
+  finalizeMoveBtn.disabled=true; simulateBtn.disabled=true;
+  updateMovesListUI(); drawAll();
+});
+
+/* ---------- Simulation ---------- */
+function startSimulation(){
+  if(!robot.placed || moves.length===0) return;
+  computeSegLens();
+  animDist=0; lastTs=null; animating=true;
+  requestAnimationFrame(tick);
+}
+function stopSimulation(){ animating=false; lastTs=null; }
+
+simulateBtn.addEventListener('click',()=>{
+  // Replay from start every time you click
+  startSimulation();
+});
+
+function tick(ts){
+  if(!animating){ drawAll(); return; }
+  if(lastTs===null) lastTs=ts;
+  const dt=(ts-lastTs)/1000; lastTs=ts;
+
+  animDist += SIM_SPEED_IN_S * dt;
+  if(animDist>=totalLen){
+    animDist=totalLen; animating=false; // stop at end
+  }
+  drawAll();
+  if(animating) requestAnimationFrame(tick);
+}
+
+/* ---------- Code generation ---------- */
+showCodeBtn.addEventListener('click', () => {
+  if (!robot.placed) {
+    alert('Place robot first');
+    return;
+  }
+  if (moves.length === 0) {
+    alert('No moves');
+    return;
+  }
+
+  const lines = [];
+  lines.push(`chassis.setPose(${robot.x.toFixed(2)},${robot.y.toFixed(2)},${robot.a.toFixed(2)});`);
+
+  for (let i = 0; i < moves.length; i++) {
+    const m = moves[i];
+    
+    // For the first move, the turnToAngle should use the heading of the first path segment.
+    if (i === 0) {
+    lines.push(`chassis.turnToAngle(${norm180(m.aEnd).toFixed(2)});`);
+    lines.push('');
+    }
+
+    lines.push(`// Move ${i + 1}`);
+    lines.push(`chassis.moveToPose(${m.x.toFixed(2)},${m.y.toFixed(2)},${norm180(m.aEnd).toFixed(2)},4000);`);
+    
+    // For all moves except the last, turn to the next angle.
+    if (i < moves.length - 1) {
+      const nextMove = moves[i+1];
+      lines.push(`chassis.turnToAngle(${norm180(nextMove.aEnd).toFixed(2)});`);
+    }
+    lines.push('');
+  }
+  codeArea.textContent = lines.join('\n');
+  codeModal.style.display = 'block';
+});
+
+/* ---------- Modal ---------- */
+copyCode.addEventListener('click',async()=>{
+  try{ await navigator.clipboard.writeText(codeArea.textContent);
+       copyCode.textContent='Copied';
+       setTimeout(()=>copyCode.textContent='Copy',1200);
+  }catch{ alert('Copy failed'); }
+});
+closeCode.addEventListener('click',()=>codeModal.style.display='none');
+
+/* ---------- Focus helper ---------- */
+container.addEventListener('click',()=>canvas.focus());
+
+/* ---------- Redirect button handler (minimal addition) ---------- */
+const goConvertBtn = document.getElementById('goConvert');
+if (goConvertBtn) {
+  goConvertBtn.addEventListener('click', () => {
+    window.location.href = '/convert';
+  });
+}
+</script>
+</body>
+</html>

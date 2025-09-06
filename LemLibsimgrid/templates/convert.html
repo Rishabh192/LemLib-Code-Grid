@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Convert LemLib → grouped CSV rows</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0;background:#111;color:#eee;padding:18px;}
+    .container{max-width:1100px;margin:14px auto;background:#161616;padding:16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.6);}
+    .cols{display:flex;gap:12px;}
+    .col{flex:1;display:flex;flex-direction:column;}
+    textarea{width:100%;height:320px;background:#0f0f0f;color:#dfe;border-radius:6px;padding:8px;border:1px solid #222;resize:vertical;font-family:monospace;}
+    button{padding:10px 14px;border-radius:8px;border:0;background:#e03b3b;color:white;cursor:pointer;margin-right:8px;}
+    .ghost{background:#444;color:#fff;}
+    .ok{background:#2a9;color:#fff;}
+    .row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;}
+    .small{font-size:14px;color:#bbb;}
+    .flash{padding:8px;border-radius:8px;margin-bottom:10px;}
+    .success{background:#0a3f0a;color:#bff;}
+    .error{background:#401010;color:#fbb;}
+    .label{font-weight:700;margin-bottom:6px;}
+    a.button{display:inline-block;padding:10px 14px;border-radius:8px;background:#666;color:#fff;text-decoration:none;}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Convert LemLib code → grouped CSV rows</h2>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="flash {{ 'success' if cat=='success' else 'error' }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="cols">
+      <div class="col">
+        <div class="label">Actual LemLib code (saved to <code>data.csv</code>)</div>
+        <form method="post" action="{{ url_for('save_actions') }}">
+          <textarea name="lemlib_code" placeholder="Paste actual LemLib code here..."></textarea>
+          <div class="row" style="margin-top:8px;">
+            <button type="submit" name="action_type" value="save">Parse &amp; Save CSV</button>
+            <a class="button ghost" href="{{ url_for('index') }}">Back to Planner</a>
+            {% if csv_exists %}
+              <a class="button ok" href="{{ url_for('download_csv', which='data') }}">Download CSV</a>
+            {% else %}
+              <span class="small">CSV not generated yet</span>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="col">
+        <div class="label">Expected LemLib code (saved to <code>expected_data.csv</code>)</div>
+        <form method="post" action="{{ url_for('save_actions') }}">
+          <textarea name="expected_code" placeholder="Paste expected LemLib code here..."></textarea>
+          <div class="row" style="margin-top:8px;">
+            <button type="submit" name="action_type" value="save_expected" class="ghost">Parse &amp; Save Expected CSV</button>
+            {% if expected_csv_exists %}
+              <a class="button ok" href="{{ url_for('download_csv', which='expected') }}">Download Expected CSV</a>
+            {% else %}
+              <span class="small">Expected CSV not generated yet</span>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+    <div class="small">
+      Parser notes: comments and non-<code>chassis.</code> lines are ignored. Outputs grouped rows with columns:
+      <strong>start_angle, end_angle, start_x, end_x, start_y, end_y, forwards</strong>. Angles/positions rounded to 2 decimals.
+    </div>
+  </div>
+</body>
+</html>
